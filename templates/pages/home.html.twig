@@ -1,0 +1,118 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Start new Image parsing  | {{ parent() }}{% endblock %}
+
+{% block body %}
+  <hr>
+  <div class="mt-4 container">
+    <form id="parserImage" method="post" action="">
+      <div class="input-group mb-3">
+        <span class="input-group-text fw-bolder">Url of image</span>
+        <input name="url_of_site" type="text" class="form-control"
+          aria-label="Sizing example input" aria-describedby="inputGroup-sizing-default"
+          placeholder="Put url of site">
+      </div>
+
+      <div class="input-group mb-3">
+        <span class="input-group-text fw-bolder" id="inputGroup-sizing-default">Size of image (MB)</span>
+        <input name="size_of_img" type="number" step="0.1" class="form-control" aria-label="Sizing example input" aria-describedby="inputGroup-sizing-default" placeholder="Write size of image (min 0.1)">
+      </div>
+
+      <div class="input-group mb-3">
+        <span class="input-group-text fw-bolder" id="inputGroup-sizing-default">Your text on the image </span>
+        <input name="text_from_user" type="text" class="form-control" aria-label="Sizing example input" aria-describedby="inputGroup-sizing-default" placeholder="Write your text which will be printed on the image">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg">Send</button>
+    </form>
+    <hr>
+
+    {# ── Loader (скрыт по умолчанию) ── #}
+    <div id="ajax-loader" class="text-center my-3" style="display:none;">
+      <div class="spinner-border text-primary" role="status">
+        <span class="visually-hidden">Loading...</span>
+      </div>
+      <p class="mt-2 text-muted">Parsing images, please wait…</p>
+    </div>
+
+    {# ── Сообщение об ошибке ── #}
+    <div id="ajax-error" class="alert alert-danger mt-3" style="display:none;"></div>
+
+
+    {# ── Все картинки в одной сетке ── #}
+    <div id="image-grid" class="row row-cols-2 row-cols-md-3 row-cols-lg-4 g-3 mt-2">
+
+      {# Картинки из БД (Twig рендерит при загрузке страницы) #}
+      {% for image in img_from_DB %}
+        <div class="col">
+          <div class="card h-100">
+            <img src="{{ asset(image.getPathOfImage) }}"
+                class="card-img-top"
+                alt="Image from DB"
+                style="object-fit: contain; height: 180px;">
+          </div>
+        </div>
+      {% else %}
+        <p class="text-muted" id="empty-msg">No images yet. Parse a site to add some!</p>
+      {% endfor %}
+
+    </div>
+
+  </div>
+
+  <script>
+    $(document).ready(function() {
+      var $form = $('#parserImage');
+      var $grid = $('#image-grid');
+      var $loader = $('#ajax-loader');
+      var $errBox = $('#ajax-error');
+      var $emptyMsg = $('#empty-msg');
+
+        $form.on('submit',function(event) {
+            event.preventDefault();
+            $errBox.hide().text('');
+            $loader.show();
+            $.ajax({
+                url: "{{ url('app_ajax_route') }}",
+                type: "POST",
+                data: $form.serialize(),
+                dataType: 'json',
+                success: function(data) {
+                    $loader.hide();
+                    console.log("Success bo'ldi");
+                    console.log(data);
+
+                    if (!data.images || data.images.length === 0 ){
+                      $errBox.text('No images found on that site.').show();
+                      return; 
+                    }
+                    
+                    $emptyMsg.remove();
+
+                    $.each(data.images, function(i,imgPath) {
+                      var $img = $('<img>',{
+                        src: imgPath,
+                        alt: 'Parsed image',
+                        class: 'card-img-top',
+                        css: {'objectFit': 'contain', 'height': '180px'}
+                      }).on('error',function() {
+                        $(this).closest('.col').remove();
+                      });
+                      $grid.append(
+                        $('<div class="col">').append(
+                          $('<div class="card h-100">').append($img)
+                        )
+                      );
+                    });
+                },
+                error: function(jqXHR, textStatus, errorThrown) {
+                    $loader.hide();
+                    $errBox.text('Error parsing images: ' + textStatus + ' - ' + errorThrown).show();
+                    console.error("AJAX Error: " + textStatus, errorThrown);
+                }
+            });
+        });
+    });
+  </script>
+  
+{% endblock %}
